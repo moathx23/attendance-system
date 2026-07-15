@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>تسجيل الحضور بالباركود</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2b2d;
+    --paper:#f6f3ec;
+    --panel:#ffffff;
+    --line:#dcd6c6;
+    --accent:#2f6f5e;
+    --accent-dark:#1f4d40;
+    --warn:#b5471b;
+    --muted:#7a7568;
+    --ok-bg:#e8f2ec;
+    --miss-bg:#fbeeea;
+    font-family:'Tahoma','Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:22px;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:14px;
+    flex-wrap:wrap;
+  }
+  header h1{
+    font-size:1.5rem;
+    margin:0;
+    letter-spacing:.5px;
+  }
+  header .sub{color:var(--muted);font-size:.85rem;margin-top:4px;}
+  .count-badge{
+    background:var(--ink);
+    color:var(--paper);
+    padding:8px 16px;
+    border-radius:999px;
+    font-weight:bold;
+    font-size:.95rem;
+    white-space:nowrap;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:18px;
+  }
+  @media(min-width:760px){
+    .grid{grid-template-columns:1fr 1fr;}
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:18px;
+  }
+  .card h2{
+    font-size:1rem;
+    margin:0 0 12px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .step-num{
+    background:var(--accent);
+    color:#fff;
+    width:22px;height:22px;
+    border-radius:50%;
+    display:inline-flex;
+    align-items:center;justify-content:center;
+    font-size:.8rem;
+  }
+  input[type=file]{
+    width:100%;
+    padding:10px;
+    border:1px dashed var(--line);
+    border-radius:8px;
+    background:var(--paper);
+    font-size:.85rem;
+  }
+  select, input[type=text]{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:#fff;
+    font-size:.9rem;
+    margin-top:4px;
+  }
+  label{font-size:.8rem;color:var(--muted);display:block;margin-top:10px;}
+  .roster-status{
+    margin-top:12px;
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:.85rem;
+    background:var(--paper);
+    border:1px solid var(--line);
+  }
+  .roster-status.ready{background:var(--ok-bg);border-color:#bcd9c8;}
+  button{
+    cursor:pointer;
+    border:none;
+    border-radius:8px;
+    padding:11px 16px;
+    font-size:.9rem;
+    font-weight:bold;
+    font-family:inherit;
+  }
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:var(--accent-dark);}
+  .btn-primary:disabled{background:#b8c9c2;cursor:not-allowed;}
+  .btn-secondary{background:transparent;color:var(--ink);border:1px solid var(--ink);}
+  .btn-danger{background:transparent;color:var(--warn);border:1px solid var(--warn);}
+  .row-btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  #reader{width:100%;border-radius:8px;overflow:hidden;margin-top:10px;}
+  .manual-add{display:flex;gap:8px;margin-top:10px;}
+  .manual-add input{margin-top:0;}
+  .manual-add button{white-space:nowrap;}
+  #flash{
+    margin-top:10px;
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:.9rem;
+    min-height:20px;
+    text-align:center;
+    transition:opacity .2s;
+  }
+  #flash.ok{background:var(--ok-bg);color:var(--accent-dark);}
+  #flash.dup{background:#fff6dd;color:#8a6d00;}
+  #flash.miss{background:var(--miss-bg);color:var(--warn);}
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:.85rem;
+  }
+  th, td{
+    padding:9px 8px;
+    border-bottom:1px solid var(--line);
+    text-align:right;
+  }
+  th{color:var(--muted);font-weight:normal;font-size:.78rem;}
+  tr:last-child td{border-bottom:none;}
+  .status-pill{
+    padding:2px 9px;
+    border-radius:999px;
+    font-size:.75rem;
+    display:inline-block;
+  }
+  .status-pill.ok{background:var(--ok-bg);color:var(--accent-dark);}
+  .status-pill.miss{background:var(--miss-bg);color:var(--warn);}
+  .log-card{margin-top:18px;}
+  .log-scroll{max-height:360px;overflow-y:auto;margin-top:8px;}
+  .empty-note{color:var(--muted);font-size:.85rem;text-align:center;padding:24px 0;}
+  footer.note{color:var(--muted);font-size:.78rem;text-align:center;margin-top:26px;}
+  .landing{max-width:1050px;margin:0 auto;padding:42px 0 20px;}
+  .landing-hero{text-align:center;margin-bottom:30px;}
+  .landing-mark{width:58px;height:58px;margin:0 auto 14px;border-radius:17px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:1.7rem;box-shadow:0 10px 28px rgba(28,43,45,.18);}
+  .landing h1{font-size:clamp(1.8rem,5vw,2.7rem);margin:0 0 10px;}
+  .landing-lead{color:var(--muted);font-size:1rem;line-height:1.8;max-width:630px;margin:0 auto;}
+  .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
+  .choice-card{position:relative;text-align:right;background:#fff;border:1px solid var(--line);padding:28px;border-radius:18px;min-height:245px;box-shadow:0 12px 35px rgba(28,43,45,.07);transition:transform .2s,box-shadow .2s,border-color .2s;overflow:hidden;}
+  .choice-card:hover{transform:translateY(-4px);box-shadow:0 18px 45px rgba(28,43,45,.12);border-color:#9db8ae;}
+  .choice-card::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;left:-65px;bottom:-75px;background:rgba(47,111,94,.08);}
+  .choice-icon{width:50px;height:50px;border-radius:14px;background:var(--ok-bg);color:var(--accent-dark);display:grid;place-items:center;font-size:1.45rem;margin-bottom:22px;}
+  .choice-card h2{font-size:1.25rem;margin:0 0 9px;}
+  .choice-card p{color:var(--muted);line-height:1.75;font-weight:normal;margin:0 0 22px;max-width:390px;}
+  .choice-action{color:var(--accent);font-weight:bold;}
+  .app-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;}
+  .home-btn{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 13px;min-height:auto;}
+  .mode-label{font-size:.8rem;color:var(--muted);}
+  body.mode-landing #appWrap{display:none;}
+  body:not(.mode-landing) #landing{display:none;}
+  body.mode-scan #inviteCard{display:none;}
+  body.mode-create #scannerCard,body.mode-create #logCard{display:none;}
+  body.mode-create .grid{grid-template-columns:1fr;}
+  body.mode-create #rosterCard{max-width:680px;width:100%;margin:0 auto;}
+  .invite-card{margin-top:18px;}
+  .invite-fields{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px;}
+  .invite-fields .wide{grid-column:1/-1;}
+  .invite-fields input{margin-top:4px;}
+  #invitationPreview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px;}
+  .invitation{
+    position:relative;
+    overflow:hidden;
+    min-height:470px;
+    padding:32px 25px 25px;
+    border-radius:18px;
+    color:#f7f2e7;
+    background:
+      radial-gradient(circle at 10% 5%,rgba(214,176,92,.24),transparent 32%),
+      radial-gradient(circle at 95% 90%,rgba(84,163,142,.22),transparent 34%),
+      linear-gradient(145deg,#102c32,#173f45 55%,#0c2429);
+    border:2px solid #caa85d;
+    box-shadow:0 14px 35px rgba(23,48,48,.16);
+    text-align:center;
+    break-inside:avoid;
+    page-break-inside:avoid;
+  }
+  .invitation::before,.invitation::after{
+    content:"";position:absolute;width:90px;height:90px;border:2px solid rgba(214,176,92,.65);transform:rotate(45deg);
+  }
+  .invitation::before{top:-56px;right:-56px;}
+  .invitation::after{bottom:-56px;left:-56px;}
+  .invite-kicker{color:#d9bd7a;font-size:.78rem;letter-spacing:2px;margin-bottom:8px;}
+  .invite-title{font-size:1.45rem;font-weight:bold;margin:0 0 7px;color:#fff;}
+  .invite-message{font-size:.88rem;line-height:1.7;color:#dce7e3;min-height:24px;}
+  .invite-name{font-size:1.25rem;font-weight:bold;color:#f0d99e;margin:16px 0 11px;overflow-wrap:anywhere;}
+  .invite-qr{width:160px;height:160px;margin:0 auto;background:#fff;border:8px solid #fff;border-radius:10px;display:grid;place-items:center;}
+  .invite-qr img,.invite-qr canvas{max-width:144px;max-height:144px;}
+  .invite-id{direction:ltr;unicode-bidi:isolate;font-family:Consolas,monospace;font-size:.78rem;color:#bcd4cc;margin-top:7px;}
+  .invite-details{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:16px;color:#f5ead0;font-size:.78rem;}
+  .invite-empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:38px 12px;border:1px dashed var(--line);border-radius:10px;}
+  @media(max-width:700px){.invite-fields,#invitationPreview,.choice-grid{grid-template-columns:1fr;}.landing{padding-top:18px;}.choice-card{min-height:210px;padding:22px;}}
+  @media print{
+    @page{size:A4 portrait;margin:9mm;}
+    body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    body>*{visibility:hidden;}
+    #invitationPreview,#invitationPreview *{visibility:visible;}
+    #invitationPreview{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:7mm;margin:0;}
+    .invitation{min-height:132mm;border-radius:5mm;padding:9mm 6mm 6mm;box-shadow:none;}
+    .invite-qr{width:42mm;height:42mm;}
+    .invite-qr img,.invite-qr canvas{width:38mm!important;height:38mm!important;max-width:38mm;max-height:38mm;}
+    .invite-empty{display:none;}
+  }
+</style>
+</head>
+<body class="mode-landing">
+<section class="landing" id="landing">
+  <div class="landing-hero">
+    <div class="landing-mark">⌁</div>
+    <h1>منصة الدعوات والحضور</h1>
+    <p class="landing-lead">أنشئ دعوات شخصية مزوّدة بالباركود، أو امسح الدعوات عند المدخل وسجّل الحضور مباشرة.</p>
+  </div>
+  <div class="choice-grid">
+    <button type="button" class="choice-card" id="chooseCreate">
+      <span class="choice-icon">▦</span>
+      <h2>إنشاء الباركود والدعوات</h2>
+      <p>ارفع ملف Excel وأنشئ لكل ضيف دعوة أنيقة باسمه وباركوده، ثم اطبعها أو احفظها PDF.</p>
+      <span class="choice-action">ابدأ الإنشاء ←</span>
+    </button>
+    <button type="button" class="choice-card" id="chooseScan">
+      <span class="choice-icon">⌗</span>
+      <h2>قراءة الباركود وتسجيل الحضور</h2>
+      <p>ارفع كشف الأسماء، شغّل الكاميرا، وامسح الدعوات لتسجيل الضيوف وتصدير سجل الحضور.</p>
+      <span class="choice-action">ابدأ المسح ←</span>
+    </button>
+  </div>
+</section>
+
+<div class="wrap" id="appWrap">
+  <div class="app-nav">
+    <button type="button" class="home-btn" id="homeBtn">⌂ الرئيسية</button>
+    <span class="mode-label" id="modeLabel"></span>
+  </div>
+  <header>
+    <div>
+      <h1 id="pageTitle">تسجيل الحضور بالباركود</h1>
+      <div class="sub" id="pageSubtitle">ارفع كشف الأسماء، شغّل الكاميرا، وامسح الباركود لتسجيل الحضور تلقائياً</div>
+    </div>
+    <div class="count-badge" id="countBadge">0 / 0</div>
+  </header>
+
+  <div class="grid">
+    <div class="card" id="rosterCard">
+      <h2><span class="step-num">1</span> كشف الأسماء (إكسل)</h2>
+      <input type="file" id="rosterFile" accept=".xlsx,.xls,.csv" />
+      <div id="colMapping" style="display:none;">
+        <label>عمود رقم الـ ID</label>
+        <select id="idCol"></select>
+        <label>عمود الاسم</label>
+        <select id="nameCol"></select>
+      </div>
+      <div class="roster-status" id="rosterStatus">لم يتم رفع أي ملف بعد</div>
+    </div>
+
+    <div class="card" id="scannerCard">
+      <h2><span class="step-num">2</span> مسح الباركود</h2>
+      <div class="row-btns">
+        <button class="btn-primary" id="startBtn" disabled>تشغيل الكاميرا</button>
+        <button class="btn-secondary" id="stopBtn" style="display:none;">إيقاف الكاميرا</button>
+      </div>
+      <div id="reader"></div>
+      <div class="manual-add">
+        <input type="text" id="manualId" placeholder="أو اكتب رقم الـ ID يدوياً واضغط Enter" />
+        <button class="btn-secondary" id="manualBtn">إضافة</button>
+      </div>
+      <div id="flash"></div>
+    </div>
+  </div>
+
+  <div class="card log-card" id="logCard">
+    <h2><span class="step-num">3</span> سجل الحضور</h2>
+    <div class="row-btns">
+      <button class="btn-primary" id="exportBtn" disabled>تنزيل ملف الحضور (Excel)</button>
+      <button class="btn-danger" id="clearBtn">تفريغ السجل</button>
+    </div>
+    <div class="log-scroll">
+      <table id="logTable">
+        <thead>
+          <tr><th>#</th><th>الوقت</th><th>ID</th><th>الاسم</th><th>الحالة</th></tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="empty-note" id="emptyNote">لم يتم تسجيل أي حضور بعد</div>
+    </div>
+  </div>
+
+  <div class="card invite-card" id="inviteCard">
+    <h2><span class="step-num">4</span> إنشاء دعوات الباركود</h2>
+    <div class="invite-fields">
+      <label>عنوان المناسبة
+        <input type="text" id="inviteEvent" value="دعوة خاصة">
+      </label>
+      <label>التاريخ والوقت
+        <input type="text" id="inviteDate" placeholder="مثال: الخميس 20 يوليو، 7:00 مساءً">
+      </label>
+      <label>الموقع
+        <input type="text" id="inviteLocation" placeholder="اسم القاعة أو الموقع">
+      </label>
+      <label class="wide">رسالة الدعوة
+        <input type="text" id="inviteMessage" value="يسرّنا حضوركم ومشاركتكم هذه المناسبة">
+      </label>
+    </div>
+    <div class="row-btns">
+      <button class="btn-primary" id="generateInvitesBtn" disabled>إنشاء الدعوات من الكشف</button>
+      <button class="btn-secondary" id="printInvitesBtn" disabled>طباعة الدعوات / حفظ PDF</button>
+    </div>
+    <div id="invitationPreview"><div class="invite-empty">ارفع كشف الأسماء أولًا، ثم أنشئ الدعوات.</div></div>
+  </div>
+
+  <footer class="note">يعمل بالكامل داخل المتصفح — لا يتم رفع أي بيانات لأي خادم خارجي</footer>
+</div>
+
+<script>
+let roster = {};          // id -> name
+let rosterRows = [];      // raw parsed rows for column selection
+let attendance = [];      // {id, name, time, status}
+let scannedIds = new Set();
+let html5QrCode = null;
+let scanning = false;
+let cameraStarting = false;
+
+const rosterFile = document.getElementById('rosterFile');
+const colMapping = document.getElementById('colMapping');
+const idColSel = document.getElementById('idCol');
+const nameColSel = document.getElementById('nameCol');
+const rosterStatus = document.getElementById('rosterStatus');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const flash = document.getElementById('flash');
+const manualId = document.getElementById('manualId');
+const manualBtn = document.getElementById('manualBtn');
+const exportBtn = document.getElementById('exportBtn');
+const clearBtn = document.getElementById('clearBtn');
+const logBody = document.getElementById('logBody');
+const emptyNote = document.getElementById('emptyNote');
+const countBadge = document.getElementById('countBadge');
+const inviteEvent = document.getElementById('inviteEvent');
+const inviteDate = document.getElementById('inviteDate');
+const inviteLocation = document.getElementById('inviteLocation');
+const inviteMessage = document.getElementById('inviteMessage');
+const generateInvitesBtn = document.getElementById('generateInvitesBtn');
+const printInvitesBtn = document.getElementById('printInvitesBtn');
+const invitationPreview = document.getElementById('invitationPreview');
+const chooseCreate = document.getElementById('chooseCreate');
+const chooseScan = document.getElementById('chooseScan');
+const homeBtn = document.getElementById('homeBtn');
+const modeLabel = document.getElementById('modeLabel');
+const pageTitle = document.getElementById('pageTitle');
+const pageSubtitle = document.getElementById('pageSubtitle');
+
+chooseCreate.addEventListener('click', () => showMode('create'));
+chooseScan.addEventListener('click', () => showMode('scan'));
+homeBtn.addEventListener('click', () => showMode('landing'));
+
+function showMode(mode) {
+  if (mode !== 'scan' && scanning) stopScanning();
+  document.body.className = `mode-${mode}`;
+  if (mode === 'create') {
+    pageTitle.textContent = 'إنشاء الدعوات والباركودات';
+    pageSubtitle.textContent = 'ارفع كشف الأسماء مرة واحدة، ثم خصّص المناسبة وأنشئ دعوة مستقلة لكل ضيف';
+    modeLabel.textContent = 'وضع إنشاء الدعوات';
+  } else if (mode === 'scan') {
+    pageTitle.textContent = 'تسجيل الحضور بالباركود';
+    pageSubtitle.textContent = 'ارفع كشف الأسماء، شغّل الكاميرا، وامسح الباركود لتسجيل الحضور تلقائياً';
+    modeLabel.textContent = 'وضع تسجيل الحضور';
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---------- Roster upload ----------
+rosterFile.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (attendance.length && !confirm('تحميل كشف جديد سيؤدي إلى تفريغ سجل الحضور الحالي. هل تريد المتابعة؟')) {
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      // raw:false يحافظ على تنسيق الخلية الظاهر، بما فيه الأصفار في بداية أرقام الهوية.
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+      if (!rows.length) {
+        rosterStatus.textContent = 'الملف فارغ أو غير مقروء';
+        rosterStatus.className = 'roster-status';
+        return;
+      }
+      resetAttendance();
+      rosterRows = rows;
+      const headers = Object.keys(rows[0]);
+      populateColumnSelectors(headers);
+      colMapping.style.display = 'block';
+      tryAutoBuildRoster(headers);
+    } catch (err) {
+      rosterStatus.textContent = 'تعذّرت قراءة الملف: ' + err.message;
+      rosterStatus.className = 'roster-status';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function populateColumnSelectors(headers) {
+  idColSel.replaceChildren();
+  nameColSel.replaceChildren();
+  headers.forEach(header => {
+    const idOption = document.createElement('option');
+    idOption.value = header;
+    idOption.textContent = header;
+    idColSel.appendChild(idOption);
+
+    const nameOption = document.createElement('option');
+    nameOption.value = header;
+    nameOption.textContent = header;
+    nameColSel.appendChild(nameOption);
+  });
+}
+
+function tryAutoBuildRoster(headers) {
+  const idGuess = headers.find(h => /^(id|رقم|الرقم|رقم الهوية|الايدي)$/i.test(h.trim())) || headers[0];
+  const nameGuess = headers.find(h => /(name|اسم|الاسم)/i.test(h)) || headers[1] || headers[0];
+  idColSel.value = idGuess;
+  nameColSel.value = nameGuess;
+  buildRoster();
+}
+
+idColSel.addEventListener('change', buildRoster);
+nameColSel.addEventListener('change', buildRoster);
+
+function buildRoster() {
+  const idKey = idColSel.value;
+  const nameKey = nameColSel.value;
+  roster = {};
+  rosterRows.forEach(r => {
+    const idVal = String(r[idKey]).trim();
+    if (idVal) roster[idVal] = String(r[nameKey]).trim();
+  });
+  const total = Object.keys(roster).length;
+  rosterStatus.textContent = `تم تحميل ${total} شخص من الكشف — جاهز للمسح`;
+  rosterStatus.className = 'roster-status ready';
+  startBtn.disabled = total === 0;
+  generateInvitesBtn.disabled = total === 0;
+  printInvitesBtn.disabled = true;
+  invitationPreview.replaceChildren(createInviteNotice(total ? 'اضغط «إنشاء الدعوات من الكشف» لمعاينتها.' : 'لا توجد بيانات صالحة لإنشاء الدعوات.'));
+  updateCountBadge();
+}
+
+// ---------- Invitation generator ----------
+generateInvitesBtn.addEventListener('click', () => {
+  if (typeof QRCode === 'undefined') {
+    showFlash('تعذّر تحميل مكتبة QR. تأكد من اتصال الإنترنت وأعد فتح الصفحة.', 'miss');
+    return;
+  }
+  const people = Object.entries(roster);
+  invitationPreview.replaceChildren();
+  people.forEach(([id, name]) => invitationPreview.appendChild(createInvitation(id, name)));
+  printInvitesBtn.disabled = people.length === 0;
+  invitationPreview.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+printInvitesBtn.addEventListener('click', () => window.print());
+
+function createInvitation(id, name) {
+  const card = document.createElement('article');
+  card.className = 'invitation';
+
+  const kicker = document.createElement('div');
+  kicker.className = 'invite-kicker';
+  kicker.textContent = 'INVITATION';
+
+  const title = document.createElement('div');
+  title.className = 'invite-title';
+  title.textContent = inviteEvent.value.trim() || 'دعوة خاصة';
+
+  const message = document.createElement('div');
+  message.className = 'invite-message';
+  message.textContent = inviteMessage.value.trim() || 'يسرّنا حضوركم ومشاركتكم هذه المناسبة';
+
+  const personName = document.createElement('div');
+  personName.className = 'invite-name';
+  personName.textContent = name || 'ضيفنا الكريم';
+
+  const qr = document.createElement('div');
+  qr.className = 'invite-qr';
+
+  const personId = document.createElement('div');
+  personId.className = 'invite-id';
+  personId.textContent = id;
+
+  const details = document.createElement('div');
+  details.className = 'invite-details';
+  const dateText = inviteDate.value.trim();
+  const locationText = inviteLocation.value.trim();
+  if (dateText) details.appendChild(inviteDetail('◷', dateText));
+  if (locationText) details.appendChild(inviteDetail('⌖', locationText));
+
+  card.append(kicker, title, message, personName, qr, personId, details);
+  new QRCode(qr, {
+    text: id,
+    width: 144,
+    height: 144,
+    colorDark: '#102c32',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+  return card;
+}
+
+function inviteDetail(icon, text) {
+  const detail = document.createElement('span');
+  detail.textContent = `${icon} ${text}`;
+  return detail;
+}
+
+function createInviteNotice(message) {
+  const note = document.createElement('div');
+  note.className = 'invite-empty';
+  note.textContent = message;
+  return note;
+}
+
+// ---------- Camera scanning ----------
+startBtn.addEventListener('click', startScanning);
+stopBtn.addEventListener('click', stopScanning);
+
+function startScanning() {
+  if (scanning || cameraStarting) return;
+  cameraStarting = true;
+  startBtn.disabled = true;
+  html5QrCode = new Html5Qrcode("reader", {
+    formatsToSupport: [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR
+    ],
+    verbose: false
+  });
+  const config = { fps: 10, qrbox: { width: 250, height: 150 } };
+  html5QrCode.start(
+    { facingMode: "environment" },
+    config,
+    (decodedText) => handleScan(decodedText),
+    () => {}
+  ).then(() => {
+    scanning = true;
+    startBtn.style.display = 'none';
+    stopBtn.style.display = 'inline-block';
+  }).catch(err => {
+    showFlash('تعذّر الوصول إلى الكاميرا: ' + err, 'miss');
+    html5QrCode = null;
+  }).finally(() => {
+    cameraStarting = false;
+    startBtn.disabled = Object.keys(roster).length === 0;
+  });
+}
+
+function stopScanning() {
+  if (html5QrCode && scanning) {
+    stopBtn.disabled = true;
+    html5QrCode.stop().then(() => {
+      html5QrCode.clear();
+      scanning = false;
+      html5QrCode = null;
+      startBtn.style.display = 'inline-block';
+      stopBtn.style.display = 'none';
+    }).catch(err => {
+      showFlash('تعذّر إيقاف الكاميرا: ' + err, 'miss');
+    }).finally(() => {
+      stopBtn.disabled = false;
+    });
+  }
+}
+
+let lastScanTime = 0;
+let lastScannedId = '';
+function handleScan(rawId) {
+  const id = String(rawId).trim();
+  if (!id) return;
+  const now = Date.now();
+  if (id === lastScannedId && now - lastScanTime < 1200) return;
+  lastScannedId = id;
+  lastScanTime = now;
+  addAttendance(id);
+}
+
+// ---------- Manual add ----------
+manualBtn.addEventListener('click', () => {
+  if (manualId.value.trim()) {
+    addAttendance(manualId.value.trim());
+    manualId.value = '';
+  }
+});
+manualId.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (manualId.value.trim()) {
+      addAttendance(manualId.value.trim());
+      manualId.value = '';
+    }
+  }
+});
+
+// ---------- Attendance logic ----------
+function addAttendance(id) {
+  if (scannedIds.has(id)) {
+    const existing = attendance.find(a => a.id === id);
+    showFlash(`مُسجّل مسبقاً: ${existing ? existing.name : id}`, 'dup');
+    return;
+  }
+  const name = roster[id];
+  const status = name ? 'ok' : 'miss';
+  const record = {
+    id,
+    name: name || '—',
+    time: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    status
+  };
+  attendance.unshift(record);
+  scannedIds.add(id);
+  renderLog();
+  updateCountBadge();
+  if (status === 'ok') {
+    showFlash(`تم تسجيل: ${name}`, 'ok');
+  } else {
+    showFlash(`رقم غير موجود بالكشف: ${id}`, 'miss');
+  }
+  exportBtn.disabled = attendance.length === 0;
+}
+
+function showFlash(msg, type) {
+  flash.textContent = msg;
+  flash.className = type;
+  clearTimeout(showFlash._t);
+  showFlash._t = setTimeout(() => { flash.textContent = ''; flash.className = ''; }, 2500);
+}
+
+function renderLog() {
+  if (attendance.length === 0) {
+    emptyNote.style.display = 'block';
+    logBody.replaceChildren();
+    return;
+  }
+  emptyNote.style.display = 'none';
+  logBody.replaceChildren();
+  attendance.forEach((record, index) => {
+    const row = document.createElement('tr');
+    [attendance.length - index, record.time, record.id, record.name].forEach(value => {
+      const cell = document.createElement('td');
+      cell.textContent = String(value);
+      row.appendChild(cell);
+    });
+    const statusCell = document.createElement('td');
+    const status = document.createElement('span');
+    status.className = `status-pill ${record.status === 'ok' ? 'ok' : 'miss'}`;
+    status.textContent = record.status === 'ok' ? 'حاضر' : 'غير موجود بالكشف';
+    statusCell.appendChild(status);
+    row.appendChild(statusCell);
+    logBody.appendChild(row);
+  });
+}
+
+function updateCountBadge() {
+  const total = Object.keys(roster).length;
+  const present = attendance.filter(a => a.status === 'ok').length;
+  countBadge.textContent = `${present} / ${total || '?'}`;
+}
+
+// ---------- Export ----------
+exportBtn.addEventListener('click', () => {
+  const exportRows = [...attendance].reverse().map((a, i) => ({
+    '#': i + 1,
+    'الوقت': a.time,
+    'ID': a.id,
+    'الاسم': a.name,
+    'الحالة': a.status === 'ok' ? 'حاضر' : 'غير موجود بالكشف'
+  }));
+  const ws = XLSX.utils.json_to_sheet(exportRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'الحضور');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `attendance_${dateStr}.xlsx`);
+});
+
+// ---------- Clear ----------
+clearBtn.addEventListener('click', () => {
+  if (attendance.length === 0) return;
+  if (!confirm('هل تريد تفريغ سجل الحضور بالكامل؟')) return;
+  resetAttendance();
+});
+
+function resetAttendance() {
+  attendance = [];
+  scannedIds.clear();
+  lastScannedId = '';
+  lastScanTime = 0;
+  renderLog();
+  updateCountBadge();
+  exportBtn.disabled = true;
+  showFlash('', '');
+}
+
+window.addEventListener('beforeunload', (event) => {
+  if (!attendance.length) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+</script>
+</body>
+</html>
